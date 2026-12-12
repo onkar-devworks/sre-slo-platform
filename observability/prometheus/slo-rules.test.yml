@@ -1,0 +1,115 @@
+# Unit tests for SLO recording and alerting rules: `promtool test rules slo-rules.test.yml`
+rule_files:
+  - slo-rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 1) Healthy service: 0.05% errors (within a 99.9% SLO), all requests fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="catalog-api",code="200",route="/v1/products",method="GET"}'
+        values: '0+1999x120'
+      - series: 'http_requests_total{job="catalog-api",code="503",route="/v1/products",method="GET"}'
+        values: '0+1x120'
+      - series: 'http_request_duration_seconds_bucket{job="catalog-api",le="0.3",route="/v1/products",method="GET"}'
+        values: '0+2000x120'
+      - series: 'http_request_duration_seconds_count{job="catalog-api",route="/v1/products",method="GET"}'
+        values: '0+2000x120'
+      - series: 'up{job="catalog-api",instance="catalog-api:8080"}'
+        values: '1x120'
+    promql_expr_test:
+      - expr: sli:availability_errors:ratio_rate5m
+        eval_time: 30m
+        exp_samples:
+          - labels: 'sli:availability_errors:ratio_rate5m{job="catalog-api"}'
+            value: 0.0005
+      - expr: sli:latency_errors:ratio_rate5m
+        eval_time: 30m
+        exp_samples:
+          - labels: 'sli:latency_errors:ratio_rate5m{job="catalog-api"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: CatalogAvailabilityBurnRatePage
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: CatalogLatencyBurnRatePage
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: CatalogTargetDown
+        exp_alerts: []
+
+  # 2) Incident: 20% of requests fail -> fast-burn page fires for both page windows.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="catalog-api",code="200",route="/v1/products",method="GET"}'
+        values: '0+80x60'
+      - series: 'http_requests_total{job="catalog-api",code="503",route="/v1/products",method="GET"}'
+        values: '0+20x60'
+      - series: 'http_request_duration_seconds_bucket{job="catalog-api",le="0.3",route="/v1/products",method="GET"}'
+        values: '0+100x60'
+      - series: 'http_request_duration_seconds_count{job="catalog-api",route="/v1/products",method="GET"}'
+        values: '0+100x60'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CatalogAvailabilityBurnRatePage
+        exp_alerts:
+          - exp_labels: {job: catalog-api, severity: page, slo: availability, window: 1h}
+            exp_annotations:
+              summary: "catalog-api is burning its availability error budget 14.4x too fast"
+              description: "2% of the 30d error budget burned in 1h. Long window (1h) and short window (5m) both exceed 14.4x burn."
+              runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+          - exp_labels: {job: catalog-api, severity: page, slo: availability, window: 6h}
+            exp_annotations:
+              summary: "catalog-api is burning its availability error budget 6x too fast"
+              description: "5% of the 30d error budget burned in 6h. Long window (6h) and short window (30m) both exceed 6x burn."
+              runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - eval_time: 15m
+        alertname: CatalogLatencyBurnRatePage
+        exp_alerts: []
+
+  # 3) Latency regression: 20% of requests slower than 300ms -> latency page.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="catalog-api",code="200",route="/v1/products",method="GET"}'
+        values: '0+100x60'
+      - series: 'http_request_duration_seconds_bucket{job="catalog-api",le="0.3",route="/v1/products",method="GET"}'
+        values: '0+80x60'
+      - series: 'http_request_duration_seconds_count{job="catalog-api",route="/v1/products",method="GET"}'
+        values: '0+100x60'
+    promql_expr_test:
+      # No 5xx series exists at all: the availability SLI must be 0, not empty.
+      - expr: sli:availability_errors:ratio_rate5m
+        eval_time: 15m
+        exp_samples:
+          - labels: 'sli:availability_errors:ratio_rate5m{job="catalog-api"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CatalogLatencyBurnRatePage
+        exp_alerts:
+          - exp_labels: {job: catalog-api, severity: page, slo: latency, window: 1h}
+            exp_annotations:
+              summary: "catalog-api is burning its latency error budget 14.4x too fast"
+              description: "2% of the 30d error budget burned in 1h. Long window (1h) and short window (5m) both exceed 14.4x burn."
+              runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+          - exp_labels: {job: catalog-api, severity: page, slo: latency, window: 6h}
+            exp_annotations:
+              summary: "catalog-api is burning its latency error budget 6x too fast"
+              description: "5% of the 30d error budget burned in 6h. Long window (6h) and short window (30m) both exceed 6x burn."
+              runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+
+  # 4) Scrape target down for more than 2 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="catalog-api",instance="catalog-api:8080"}'
+        values: '1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: CatalogTargetDown
+        exp_alerts:
+          - exp_labels: {job: catalog-api, instance: "catalog-api:8080", severity: page}
+            exp_annotations:
+              summary: "catalog-api scrape target catalog-api:8080 is down"
+              runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/target-down.md"

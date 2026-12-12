@@ -1,0 +1,266 @@
+# SLO rules for catalog-api.
+# The "or 0 * ..." fallbacks keep the SLIs at 0 (not empty) when no 5xx has occurred yet.
+# Availability SLO: 99.9% of requests are non-5xx (30d window).
+# Latency SLO:      99% of requests complete in < 300ms (30d window).
+# Alerting follows the multi-window, multi-burn-rate approach from the
+# Google SRE Workbook (chapter 5, "Alerting on SLOs").
+groups:
+  - name: catalog-api-sli-recordings
+    interval: 30s
+    rules:
+      - record: sli:availability_errors:ratio_rate5m
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[5m]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[5m]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[5m]))
+      - record: sli:latency_errors:ratio_rate5m
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[5m]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[5m]))
+          )
+      - record: sli:availability_errors:ratio_rate30m
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[30m]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[30m]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[30m]))
+      - record: sli:latency_errors:ratio_rate30m
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[30m]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[30m]))
+          )
+      - record: sli:availability_errors:ratio_rate1h
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[1h]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[1h]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[1h]))
+      - record: sli:latency_errors:ratio_rate1h
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[1h]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[1h]))
+          )
+      - record: sli:availability_errors:ratio_rate2h
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[2h]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[2h]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[2h]))
+      - record: sli:latency_errors:ratio_rate2h
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[2h]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[2h]))
+          )
+      - record: sli:availability_errors:ratio_rate6h
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[6h]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[6h]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[6h]))
+      - record: sli:latency_errors:ratio_rate6h
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[6h]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[6h]))
+          )
+      - record: sli:availability_errors:ratio_rate1d
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[1d]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[1d]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[1d]))
+      - record: sli:latency_errors:ratio_rate1d
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[1d]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[1d]))
+          )
+      - record: sli:availability_errors:ratio_rate3d
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="catalog-api",code=~"5.."}[3d]))
+            or
+            0 * sum by (job) (rate(http_requests_total{job="catalog-api"}[3d]))
+          )
+          /
+          sum by (job) (rate(http_requests_total{job="catalog-api"}[3d]))
+      - record: sli:latency_errors:ratio_rate3d
+        expr: |
+          1 - (
+            sum by (job) (rate(http_request_duration_seconds_bucket{job="catalog-api",le="0.3"}[3d]))
+            /
+            sum by (job) (rate(http_request_duration_seconds_count{job="catalog-api"}[3d]))
+          )
+
+  - name: catalog-api-slo-budget
+    interval: 5m
+    rules:
+      - record: slo:availability:objective
+        expr: vector(0.999)
+        labels: {job: catalog-api}
+      - record: slo:latency:objective
+        expr: vector(0.99)
+        labels: {job: catalog-api}
+      - record: sli:availability_errors:ratio_rate30d
+        expr: |
+          (
+            sum by (job) (increase(http_requests_total{job="catalog-api",code=~"5.."}[30d]))
+            or
+            0 * sum by (job) (increase(http_requests_total{job="catalog-api"}[30d]))
+          )
+          /
+          sum by (job) (increase(http_requests_total{job="catalog-api"}[30d]))
+      - record: slo:availability:error_budget_remaining
+        expr: 1 - (sli:availability_errors:ratio_rate30d / (1 - 0.999))
+
+  - name: catalog-api-slo-alerts
+    rules:
+      - alert: CatalogAvailabilityBurnRatePage
+        expr: |
+          (sli:availability_errors:ratio_rate1h > (14.4 * 0.001))
+          and
+          (sli:availability_errors:ratio_rate5m > (14.4 * 0.001))
+        for: 2m
+        labels:
+          severity: page
+          slo: availability
+          window: 1h
+        annotations:
+          summary: "{{ $labels.job }} is burning its availability error budget 14.4x too fast"
+          description: "2% of the 30d error budget burned in 1h. Long window (1h) and short window (5m) both exceed 14.4x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogAvailabilityBurnRatePage
+        expr: |
+          (sli:availability_errors:ratio_rate6h > (6 * 0.001))
+          and
+          (sli:availability_errors:ratio_rate30m > (6 * 0.001))
+        for: 2m
+        labels:
+          severity: page
+          slo: availability
+          window: 6h
+        annotations:
+          summary: "{{ $labels.job }} is burning its availability error budget 6x too fast"
+          description: "5% of the 30d error budget burned in 6h. Long window (6h) and short window (30m) both exceed 6x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogAvailabilityBurnRateTicket
+        expr: |
+          (sli:availability_errors:ratio_rate1d > (3 * 0.001))
+          and
+          (sli:availability_errors:ratio_rate2h > (3 * 0.001))
+        for: 2m
+        labels:
+          severity: ticket
+          slo: availability
+          window: 1d
+        annotations:
+          summary: "{{ $labels.job }} is burning its availability error budget 3x too fast"
+          description: "10% of the 30d error budget burned in 1d. Long window (1d) and short window (2h) both exceed 3x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogAvailabilityBurnRateTicket
+        expr: |
+          (sli:availability_errors:ratio_rate3d > (1 * 0.001))
+          and
+          (sli:availability_errors:ratio_rate6h > (1 * 0.001))
+        for: 2m
+        labels:
+          severity: ticket
+          slo: availability
+          window: 3d
+        annotations:
+          summary: "{{ $labels.job }} is burning its availability error budget 1x too fast"
+          description: "10% of the 30d error budget burned in 3d. Long window (3d) and short window (6h) both exceed 1x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogLatencyBurnRatePage
+        expr: |
+          (sli:latency_errors:ratio_rate1h > (14.4 * 0.01))
+          and
+          (sli:latency_errors:ratio_rate5m > (14.4 * 0.01))
+        for: 2m
+        labels:
+          severity: page
+          slo: latency
+          window: 1h
+        annotations:
+          summary: "{{ $labels.job }} is burning its latency error budget 14.4x too fast"
+          description: "2% of the 30d error budget burned in 1h. Long window (1h) and short window (5m) both exceed 14.4x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogLatencyBurnRatePage
+        expr: |
+          (sli:latency_errors:ratio_rate6h > (6 * 0.01))
+          and
+          (sli:latency_errors:ratio_rate30m > (6 * 0.01))
+        for: 2m
+        labels:
+          severity: page
+          slo: latency
+          window: 6h
+        annotations:
+          summary: "{{ $labels.job }} is burning its latency error budget 6x too fast"
+          description: "5% of the 30d error budget burned in 6h. Long window (6h) and short window (30m) both exceed 6x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogLatencyBurnRateTicket
+        expr: |
+          (sli:latency_errors:ratio_rate1d > (3 * 0.01))
+          and
+          (sli:latency_errors:ratio_rate2h > (3 * 0.01))
+        for: 2m
+        labels:
+          severity: ticket
+          slo: latency
+          window: 1d
+        annotations:
+          summary: "{{ $labels.job }} is burning its latency error budget 3x too fast"
+          description: "10% of the 30d error budget burned in 1d. Long window (1d) and short window (2h) both exceed 3x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogLatencyBurnRateTicket
+        expr: |
+          (sli:latency_errors:ratio_rate3d > (1 * 0.01))
+          and
+          (sli:latency_errors:ratio_rate6h > (1 * 0.01))
+        for: 2m
+        labels:
+          severity: ticket
+          slo: latency
+          window: 3d
+        annotations:
+          summary: "{{ $labels.job }} is burning its latency error budget 1x too fast"
+          description: "10% of the 30d error budget burned in 3d. Long window (3d) and short window (6h) both exceed 1x burn."
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/slo-burn-rate.md"
+      - alert: CatalogTargetDown
+        expr: up{job="catalog-api"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "catalog-api scrape target {{ $labels.instance }} is down"
+          runbook_url: "https://github.com/onkar-devworks/sre-slo-platform/blob/main/docs/runbooks/target-down.md"

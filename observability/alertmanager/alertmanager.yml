@@ -1,0 +1,27 @@
+# Routing mirrors the SLO alert severities: pages are urgent, tickets are batched.
+# Receivers are placeholders; wire them to PagerDuty/Slack/etc. in a real setup.
+route:
+  receiver: default
+  group_by: [alertname, job, slo]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="page"]
+      receiver: oncall-page
+      repeat_interval: 1h
+    - matchers: [severity="ticket"]
+      receiver: team-ticket
+      group_wait: 5m
+      repeat_interval: 24h
+
+inhibit_rules:
+  # A paging burn-rate alert makes the matching ticket alert redundant.
+  - source_matchers: [severity="page"]
+    target_matchers: [severity="ticket"]
+    equal: [job, slo]
+
+receivers:
+  - name: default
+  - name: oncall-page
+  - name: team-ticket

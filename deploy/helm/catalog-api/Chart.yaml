@@ -1,0 +1,6 @@
+apiVersion: v2
+name: catalog-api
+description: Catalog API with probes, autoscaling, disruption budget and SLO alerting.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

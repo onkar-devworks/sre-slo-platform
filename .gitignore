@@ -1,0 +1,7 @@
+/bin/
+coverage.out
+deploy/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

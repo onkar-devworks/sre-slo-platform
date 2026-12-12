@@ -1,0 +1,11 @@
+{{- if .Values.prometheusRule.enabled }}
+# The same SLO rules used by the local stack (observability/prometheus/slo-rules.yml),
+# packaged for the Prometheus Operator.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "catalog-api.fullname" . }}-slo
+  labels: {{- include "catalog-api.labels" . | nindent 4 }}
+spec:
+{{ .Files.Get "files/slo-rules.yml" | indent 2 }}
+{{- end }}

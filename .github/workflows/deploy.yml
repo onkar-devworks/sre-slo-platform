@@ -1,0 +1,58 @@
+# Manual, gated deployment to GKE using keyless auth (Workload Identity Federation).
+# Requires the infrastructure in deploy/terraform and these repository settings:
+#   secrets: GCP_WIF_PROVIDER, GCP_DEPLOYER_SA
+#   vars:    GCP_PROJECT_ID, GCP_REGION, GKE_CLUSTER
+# The "production" environment should have required reviewers configured.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag (commit SHA) to deploy
+        required: true
+
+permissions:
+  contents: read
+  id-token: write   # OIDC token for Workload Identity Federation
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/sre-slo-platform/catalog-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GCP_REGION }}
+
+      - name: Promote image from GHCR to Artifact Registry
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker pull "ghcr.io/${{ github.repository }}:${{ inputs.image_tag }}"
+          docker tag  "ghcr.io/${{ github.repository }}:${{ inputs.image_tag }}" "$IMAGE:${{ inputs.image_tag }}"
+          docker push "$IMAGE:${{ inputs.image_tag }}"
+
+      - uses: azure/setup-helm@v4
+
+      - name: Helm upgrade (atomic, rolls back on failure)
+        run: |
+          helm upgrade --install catalog-api deploy/helm/catalog-api \
+            --namespace catalog --create-namespace \
+            --set image.repository="$IMAGE" \
+            --set image.tag="${{ inputs.image_tag }}" \
+            --atomic --wait --timeout 5m
+
+      - name: Post-deploy verification
+        run: kubectl -n catalog rollout status deploy/catalog-api --timeout=120s
