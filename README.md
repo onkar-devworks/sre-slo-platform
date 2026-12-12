@@ -1,7 +1,7 @@
 # sre-slo-platform
 
 [![ci](https://github.com/onkar-devworks/sre-slo-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/onkar-devworks/sre-slo-platform/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Helm-326CE5?logo=kubernetes&logoColor=white)
 ![Terraform](https://img.shields.io/badge/Terraform-GKE-7B42BC?logo=terraform&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-SLOs-E6522C?logo=prometheus&logoColor=white)
@@ -66,7 +66,7 @@ flowchart LR
 
 ## Quick start
 
-Requirements: Docker with Compose. Go 1.24 for running tests.
+Requirements: Docker with Compose. Go 1.27 for running tests.
 
 ```bash
 make up                         # build and start the whole lab
